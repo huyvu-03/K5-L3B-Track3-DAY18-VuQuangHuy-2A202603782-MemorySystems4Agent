@@ -46,9 +46,27 @@ Autograder ghi nhận **19 test đạt** cho CP1–CP3, gồm 6 test CP3. Các t
 
 ## Hai bảng benchmark CP4
 
-[Dán bảng Standard và bảng Stress từ log chạy thật, mỗi bảng có Baseline/Advanced và đủ sáu chỉ số. Dẫn tới `lab/results/benchmark.txt`.]
+### Standard
 
-[Ghi công thức quality 0–5, cách chuẩn hóa recall, phạm vi cộng token/prompt/compact và cách bắt đầu suite với state sạch. Đối chiếu hai lần chạy.]
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 3204 | 14421 | 0.0000 | 0.0000 | 0 | 0 |
+| Advanced | 3309 | 19658 | 0.8214 | 4.4905 | 206 | 0 |
+
+### Long-Context Stress
+
+| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall | Response quality | Memory growth (bytes) | Compactions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 2699 | 22198 | 0.0000 | 0.0000 | 0 | 0 |
+| Advanced | 2731 | 7600 | 1.0000 | 5.0000 | 217 | 7 |
+
+Mỗi agent bắt đầu mỗi bộ dữ liệu với instance offline và thư mục trạng thái tạm riêng. Sau mỗi hội thoại, từng câu hỏi recall được gửi vào một thread mới, giữ nguyên ID người dùng. Tổng token của lượt, tổng token prompt và số lần nén gồm cả các thread hội thoại lẫn recall. Tăng trưởng bộ nhớ là tổng chênh lệch kích thước hồ sơ theo byte trên các người dùng phân biệt.
+
+Recall so khớp chuỗi con sau khi chuẩn hóa NFC và dùng `casefold()`. Mỗi câu nhận 1 điểm nếu có đủ dữ kiện, 0,5 nếu có một phần và 0 nếu không khớp hoặc danh sách kỳ vọng rỗng. Quality bằng 0 khi không có dữ kiện khớp. Trong các trường hợp còn lại, quality bằng `4 × (số dữ kiện khớp / số dữ kiện kỳ vọng) + 1` nếu câu trả lời có tối đa 50 từ tách theo khoảng trắng. Với câu trả lời dài hơn, bỏ điểm cộng. Hai thước đo lấy trung bình trên các câu recall. So khớp chuỗi có thể vẫn cho điểm khi câu trả lời chứa cả thông tin đúng lẫn thông tin cũ.
+
+Ở Standard, Advanced xử lý thêm 5.237 token prompt ước lượng và không nén lượt nào. Ở Stress, Advanced nén 7 lần và xử lý 7.600 token prompt so với 22.198 của Baseline, giảm khoảng 65,8%.
+
+Hai lần chạy với trạng thái sạch cho kết quả giống nhau. Autograder CP1–CP4 đạt 27 test và 39/39 tệp được bảo vệ khớp checksum. [Log benchmark](../../lab/results/benchmark.txt)
 
 ## Phân tích và test CP5
 
@@ -62,9 +80,9 @@ Autograder ghi nhận **19 test đạt** cho CP1–CP3, gồm 6 test CP3. Các t
 
 ## AI, tài liệu tham khảo và khó khăn
 
-Codex hỗ trợ triển khai CP1–CP3, chạy autograder và ghi kết quả kiểm tra vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
+Codex hỗ trợ triển khai CP1–CP4, chạy autograder và benchmark, rồi ghi kết quả vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
 
 Người dùng đã review phần triển khai CP1 và CP2.
-Người dùng review và kiểm chứng phần triển khai CP3 theo quy trình của từng checkpoint.
+Người dùng review và kiểm chứng phần triển khai CP3 và CP4 theo quy trình của từng checkpoint.
 
 [Bổ sung khó khăn và quyết định thiết kế của cá nhân.]

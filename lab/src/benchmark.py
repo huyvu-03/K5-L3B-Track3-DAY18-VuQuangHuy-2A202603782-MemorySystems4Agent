@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import unicodedata
+from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from agent_advanced import AdvancedAgent
@@ -21,73 +24,99 @@ class BenchmarkRow:
 
 
 def load_conversations(path: Path) -> list[dict[str, Any]]:
-    """TODO CP4: read JSON conversations from disk."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
-    raise NotImplementedError
+
+def _matched_facts(answer: str, expected: list[str]) -> int:
+    normalized = unicodedata.normalize("NFC", answer).casefold()
+    return sum(unicodedata.normalize("NFC", fact).casefold() in normalized for fact in expected)
 
 
 def recall_points(answer: str, expected: list[str]) -> float:
-    """TODO CP4: return 0 / 0.5 / 1 depending on how many expected facts appear."""
-
-    raise NotImplementedError
+    matched = _matched_facts(answer, expected)
+    if matched == 0:
+        return 0.0
+    return 1.0 if matched == len(expected) else 0.5
 
 
 def heuristic_quality(answer: str, expected: list[str]) -> float:
-    """TODO CP4: add a lightweight quality score for offline mode."""
-
-    raise NotImplementedError
+    """Award up to four points for coverage and one for a concise answer."""
+    matched = _matched_facts(answer, expected)
+    if not matched:
+        return 0.0
+    return 4 * matched / len(expected) + int(len(answer.split()) <= 50)
 
 
 def run_agent_benchmark(agent_name: str, agent, conversations: list[dict[str, Any]], config) -> BenchmarkRow:
-    """TODO CP4: evaluate one agent over many conversations.
+    users = dict.fromkeys(conversation["user_id"] for conversation in conversations)
+    memory_before = sum(agent.memory_file_size(user_id) for user_id in users)
+    threads = []
+    recall_total = quality_total = 0.0
+    recall_count = 0
 
-    Pseudocode:
-    1. For each conversation: feed its turns, then immediately ask its recall questions.
-    2. Track `agent tokens only`.
-    3. Track `prompt tokens processed`.
-    4. Give EVERY recall question its own fresh thread. Include those turns in token totals.
-    5. Compute average recall and quality.
-    6. Record memory file growth and compaction count.
-    """
+    for index, conversation in enumerate(conversations):
+        user_id = conversation["user_id"]
+        training_thread = f"training-{index}"
+        threads.append(training_thread)
+        for message in conversation["turns"]:
+            agent.reply(user_id, training_thread, message)
 
-    raise NotImplementedError
+        for question_index, item in enumerate(conversation["recall_questions"]):
+            recall_thread = f"recall-{index}-{question_index}"
+            threads.append(recall_thread)
+            answer = agent.reply(user_id, recall_thread, item["question"])["response"]
+            expected = item["expected_contains"]
+            recall_total += recall_points(answer, expected)
+            quality_total += heuristic_quality(answer, expected)
+            recall_count += 1
+
+    memory_after = sum(agent.memory_file_size(user_id) for user_id in users)
+    return BenchmarkRow(
+        agent_name=agent_name,
+        agent_tokens_only=sum(agent.token_usage(thread) for thread in threads),
+        prompt_tokens_processed=sum(agent.prompt_token_usage(thread) for thread in threads),
+        recall_score=recall_total / recall_count if recall_count else 0.0,
+        response_quality=quality_total / recall_count if recall_count else 0.0,
+        memory_growth_bytes=memory_after - memory_before,
+        compactions=sum(agent.compaction_count(thread) for thread in threads),
+    )
 
 
 def format_rows(rows: list[BenchmarkRow]) -> str:
-    """TODO CP4: print a markdown table or tabulated output."""
-
-    raise NotImplementedError
+    lines = [
+        "| Agent | Agent tokens only | Prompt tokens processed | Cross-session recall "
+        "| Response quality | Memory growth (bytes) | Compactions |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for row in rows:
+        lines.append(
+            f"| {row.agent_name} | {row.agent_tokens_only} | {row.prompt_tokens_processed} "
+            f"| {row.recall_score:.4f} | {row.response_quality:.4f} "
+            f"| {row.memory_growth_bytes} | {row.compactions} |"
+        )
+    return "\n".join(lines)
 
 
 def main() -> None:
-    """TODO CP4: run both benchmark suites.
-
-    Required benchmark sections:
-    - Standard benchmark from `lab/raw-data/conversations.json`
-    - Long-context stress benchmark from `lab/raw-data/advanced_long_context.json`
-
-    Compare:
-    - Baseline
-    - Advanced
-
-    Keep the same output columns as listed in README.md:
-    - Agent tokens only
-    - Prompt tokens processed
-    - Cross-session recall
-    - Response quality
-    - Memory growth (bytes)
-    - Compactions
-    """
-
-    config = load_config(Path(__file__).resolve().parents[2])
-
-    # TODO CP4:
-    # - load both datasets from root/lab/raw-data
-    # - use tempfile.TemporaryDirectory and dataclasses.replace for isolated suite state
-    # - initialize baseline and advanced agents with force_offline=True
-    # - run benchmarks
-    # - print comparison tables
-    raise NotImplementedError
+    root = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory(prefix="memory-benchmark-") as directory:
+        config = load_config(root)
+        suites = (
+            ("Standard", "conversations.json"),
+            ("Long-Context Stress", "advanced_long_context.json"),
+        )
+        agents = (("Baseline", BaselineAgent), ("Advanced", AdvancedAgent))
+        for index, (title, filename) in enumerate(suites):
+            conversations = load_conversations(config.data_dir / filename)
+            rows = []
+            for name, agent_class in agents:
+                agent_config = replace(config, state_dir=Path(directory) / str(index) / name)
+                agent = agent_class(agent_config, force_offline=True)
+                rows.append(run_agent_benchmark(name, agent, conversations, agent_config))
+            if index:
+                print()
+            print(f"## {title}\n")
+            print(format_rows(rows))
 
 
 if __name__ == "__main__":
