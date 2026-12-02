@@ -36,7 +36,13 @@ Mỗi lượt, `token_usage` cộng token ước lượng của tin nhắn ngư�
 
 Chạy autograder với bộ lọc `cp1 or cp2` cho kết quả **13 test đạt**, gồm 2 test CP2 về truy hồi trong cùng thread, thread mới và cách đếm token. `check_frozen.py` xác nhận **39/39** tệp khớp checksum.
 
-[Bổ sung thiết kế Advanced sau khi hoàn thành CP3.]
+### CP3 — Advanced nhớ qua phiên
+
+[`AdvancedAgent`](../../lab/src/agent_advanced.py) ghi dữ kiện ổn định vào `User.md` theo dạng `trường: giá trị`. Khi đính chính, giá trị mới thay dòng của trường tương ứng. Lịch sử gần đây và bản tóm tắt nằm trong RAM, được tách theo cặp người dùng và thread. Khi truy hồi, agent đọc dữ kiện từ bản tóm tắt và tin nhắn gần đây, sau đó ưu tiên hồ sơ trên đĩa nếu có xung đột. Nhờ vậy, instance mới có thể truy hồi dữ kiện trong thread mới.
+
+Sau khi thêm tin nhắn người dùng và trước khi thêm câu trả lời, agent cộng token ước lượng của hồ sơ, bản tóm tắt và các tin nhắn đang giữ. Agent giữ ít nhất một tin nhắn nguyên văn để tin nhắn người dùng hiện tại có mặt trong prompt đúng một lần. Bộ đếm token của lượt chỉ cộng tin nhắn người dùng và câu trả lời. Các phương thức thống kê nhận `thread_id` nên cộng số liệu nếu nhiều người dùng đặt cùng tên thread.
+
+Autograder ghi nhận **19 test đạt** cho CP1–CP3, gồm 6 test CP3. Các test CP3 kiểm tra truy hồi sau khi tạo lại instance, đính chính và nhiễu, tách người dùng, số token phải xử lý khi hội thoại dài, và cách tính token của hồ sơ và lượt hội thoại.
 
 ## Hai bảng benchmark CP4
 
@@ -56,6 +62,9 @@ Chạy autograder với bộ lọc `cp1 or cp2` cho kết quả **13 test đạt
 
 ## AI, tài liệu tham khảo và khó khăn
 
-Codex hỗ trợ triển khai CP1–CP2, chạy autograder và ghi kết quả kiểm tra vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
+Codex hỗ trợ triển khai CP1–CP3, chạy autograder và ghi kết quả kiểm tra vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
 
-[Bổ sung phần tự kiểm chứng, khó khăn và quyết định thiết kế của cá nhân.]
+Người dùng đã review phần triển khai CP1 và CP2.
+Người dùng review và kiểm chứng phần triển khai CP3 theo quy trình của từng checkpoint.
+
+[Bổ sung khó khăn và quyết định thiết kế của cá nhân.]

@@ -10,7 +10,7 @@ from vi_text import normalize_text
 
 _RECALL_TERMS = {
     "name": ("tên",),
-    "location": ("nơi ở", "ở đâu", "sống ở", "còn ở"),
+    "location": ("nơi ở", "ở đâu", "sống ở", "còn ở", "đang sống"),
     "profession": ("nghề", "làm gì", "công việc"),
     "response_style": ("style", "kiểu trả lời", "cách trả lời"),
     "interests": ("mối quan tâm", "quan tâm gì", "sở thích"),
@@ -18,6 +18,25 @@ _RECALL_TERMS = {
     "favorite_food": ("món ăn", "món gì"),
     "pet": ("nuôi con", "thú cưng"),
 }
+
+
+def offline_response(message: str, facts: dict[str, str]) -> str:
+    query = normalize_text(message).casefold()
+    is_recall = "?" in query or any(
+        cue in query for cue in ("nhắc lại", "tóm tắt", "nhớ gì", "là gì", "ở đâu")
+    )
+    if not is_recall:
+        return "Mình đã ghi nhận tin nhắn trong cuộc trò chuyện này."
+    requested = [
+        key for key, terms in _RECALL_TERMS.items()
+        if any(term in query for term in terms)
+    ]
+    recalled = [
+        f"{PROFILE_FIELDS[key]}: {facts[key]}"
+        for key in (requested or PROFILE_FIELDS)
+        if key in facts
+    ]
+    return "\n".join(recalled) or "Mình chưa có thông tin đó trong phần bộ nhớ hiện có."
 
 
 @dataclass
@@ -64,26 +83,11 @@ class BaselineAgent:
         session.messages.append({"role": "user", "content": message})
         prompt_tokens = sum(estimate_tokens(entry["content"]) for entry in session.messages)
 
-        query = normalize_text(message).casefold()
-        requested = [
-            key for key, terms in _RECALL_TERMS.items()
-            if any(term in query for term in terms)
-        ]
-        is_recall = "?" in query or any(
-            cue in query for cue in ("nhắc lại", "tóm tắt", "nhớ gì", "là gì", "ở đâu")
-        )
-        response = "Mình đã ghi nhận tin nhắn trong cuộc trò chuyện này."
-        if is_recall:
-            facts = {}
-            for entry in session.messages[:-1]:
-                if entry["role"] == "user":
-                    facts.update(extract_profile_updates(entry["content"]))
-            recalled = [
-                f"{PROFILE_FIELDS[key]}: {facts[key]}"
-                for key in (requested or PROFILE_FIELDS)
-                if key in facts
-            ]
-            response = "\n".join(recalled) or "Mình chưa có thông tin đó trong cuộc trò chuyện này."
+        facts = {}
+        for entry in session.messages[:-1]:
+            if entry["role"] == "user":
+                facts.update(extract_profile_updates(entry["content"]))
+        response = offline_response(message, facts)
 
         session.messages.append({"role": "assistant", "content": response})
         session.token_usage += estimate_tokens(message) + estimate_tokens(response)
