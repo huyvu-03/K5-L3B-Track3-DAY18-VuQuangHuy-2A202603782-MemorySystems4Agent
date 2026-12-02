@@ -5,7 +5,7 @@
 - Họ và tên: Vũ Quang Huy
 - MSSV: 2A202603782
 - Link repo: [huyvu-03/K5-L3B-Track3-DAY18-VuQuangHuy-2A202603782-MemorySystems4Agent](https://github.com/huyvu-03/K5-L3B-Track3-DAY18-VuQuangHuy-2A202603782-MemorySystems4Agent)
-- Commit hiện tại: `fab9df1fdb1654067011e421e7fe56078792d5dc`. Cập nhật mã commit sau khi chạy kiểm thử và benchmark trên bản nộp.
+- Phiên bản kiểm tra: cây làm việc CP5 dựa trên commit `6b255fee49ae8f01fff8ce24d776613dd009ef03`. Commit chứa các thay đổi CP5 sẽ được ghi khi chốt bản nộp.
 - Môi trường: Python 3.15.2 trong `.venv`, Windows (build 26300), PowerShell.
 
 ```powershell
@@ -70,19 +70,32 @@ Hai lần chạy với trạng thái sạch cho kết quả giống nhau. Autogr
 
 ## Phân tích và test CP5
 
-[Giải thích recall qua instance mới; tại sao Advanced có thể tốn token hơn ở hội thoại ngắn; compact thay đổi prompt load thế nào ở thread dài; memory growth, fact sai, summary mất thông tin và giới hạn so khớp chuỗi.]
+Instance Advanced mới đọc lại `User.md` trên đĩa để trả lời ở thread mới. Trong Standard, hồ sơ được tính lại vào prompt ở mỗi lượt trong khi chưa có lần nén nào, nên Advanced xử lý nhiều hơn 5.237 token prompt ước lượng. Trong Stress, 7 lần nén giới hạn lượng lịch sử xử lý lặp lại và giảm 65,8% tổng token prompt. Hồ sơ Advanced tăng 206 byte trong Standard và 217 byte trong Stress. Baseline tăng 0 byte ở cả hai bộ.
 
-[Mô tả bốn test cá nhân và ca ngoài dataset; dẫn log core/student. Nêu một lỗi bạn đã tìm được, cách sửa và bằng chứng kiểm lại.]
+Dữ kiện trích sai có thể tồn tại qua phiên. Mỗi lần nén ưu tiên dữ kiện ổn định và có thể bỏ chi tiết cũ. Với phép so khớp chuỗi, câu trả lời chứa cả nơi ở đúng và nơi ở cũ vẫn có thể được tính điểm. Vì vậy test đính chính kiểm tra cả hai giá trị.
+
+Bốn test cá nhân dùng dữ liệu tự tạo ngoài hai bộ benchmark.
+
+1. Ghi hồ sơ UTF-8, thay lần xuất hiện đầu tiên, mở lại, kiểm tra số byte và bảo đảm hai ID chỉ khác hoa thường vẫn có hồ sơ riêng.
+2. Kích hoạt nén nhiều lần, giữ tên từ đầu thread, giữ nguyên hai tin nhắn cuối và kiểm tra thread khác vẫn độc lập.
+3. Dạy hai agent tên Hải Yến, rồi đính chính nơi ở từ Vinh sang Hải Phòng. Baseline nhớ trong thread cũ. Advanced nhớ qua instance mới, loại giá trị cũ và không đưa dữ kiện sang người dùng khác.
+4. Cho hai agent cùng xử lý 18 lượt dài, kiểm tra số token của các lượt bằng nhau và Advanced xử lý ít token prompt hơn sau khi nén.
+
+Trong CP3, câu hỏi gộp tên và nơi đang sống ban đầu chỉ trả về tên. Bộ nhận diện trường nơi ở thiếu cụm “đang sống”. Sau khi bổ sung cụm này, test truy hồi sau khi tạo lại instance đã đạt. Test cá nhân số 3 kiểm tra lại tình huống gộp hai trường với một lần đính chính.
+
+Autograder đạt **27 test**, bộ cá nhân đạt **4 test**, và toàn bộ suite đạt **51 test**. [Mã test cá nhân](../../lab/tests/student/test_agents.py) · [Log autograder](../../lab/results/pytest-core.txt) · [Log test cá nhân](../../lab/results/pytest-student.txt)
 
 ## Bonus và tự đánh giá
 
-[Nếu không làm bonus, ghi không thực hiện. Nếu có, ghi tính năng, đối chứng, lợi ích/rủi ro và log đã loại secret. Tự chấm C1–C10/100 và B1–B3/10 riêng; nêu phần còn thiếu.]
+Tự đánh giá tạm thời **99/100**. C1 5/5, C2 10/10, C3 15/15, C4 10/10, C5 15/15, C6 10/10, C7 10/10, C8 10/10, C9 5/5 và C10 9/10. C10 còn thiếu mã commit của bản nộp. Điểm chính thức theo rubric và đánh giá của TA.
+
+Không thực hiện bonus. B1 0/3, B2 0/3 và B3 0/4, tổng **0/10**.
 
 ## AI, tài liệu tham khảo và khó khăn
 
-Codex hỗ trợ triển khai CP1–CP4, chạy autograder và benchmark, rồi ghi kết quả vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
+Codex hỗ trợ triển khai CP1–CP5, chạy kiểm thử và benchmark, rồi ghi kết quả vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với tài liệu của lab. [Checkpoint](../../docs/CHECKPOINTS.md) · [Hợp đồng](../../docs/contracts.md)
 
 Người dùng đã review phần triển khai CP1 và CP2.
-Người dùng review và kiểm chứng phần triển khai CP3 và CP4 theo quy trình của từng checkpoint.
+Người dùng review và kiểm chứng phần triển khai CP3–CP5 theo quy trình của từng checkpoint.
 
-[Bổ sung khó khăn và quyết định thiết kế của cá nhân.]
+Khó khăn chính là nhận diện câu hỏi gộp và kiểm tra dữ kiện cũ sau khi đính chính. Quyết định thiết kế là ưu tiên dữ kiện trong hồ sơ khi xung đột với lịch sử và dùng cùng bộ ước lượng token cho cả hai agent.
