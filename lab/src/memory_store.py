@@ -99,6 +99,17 @@ _PATTERNS = {
 _QUESTION = re.compile(r"\b(?:là gì|ở đâu|tên gì|phải không|hay không|nhắc lại giúp)\b", re.I)
 _NOISE = re.compile(r"\b(?:chỉ là|đi họp|công tác|du lịch|câu đùa|tạm thời|ví dụ cũ)\b", re.I)
 _CONDITIONAL = re.compile(r"^(?:nếu|giả sử)\b", re.I)
+_HEDGED = re.compile(r"\b(?:có lẽ|có thể|hình như|chắc là|không chắc)\b", re.I)
+
+
+def score_profile_updates(message: str) -> dict[str, tuple[str, float]]:
+    """Assign heuristic confidence to each extracted profile update."""
+    scored = {}
+    for sentence in split_sentences(message):
+        confidence = 0.4 if _HEDGED.search(sentence) else 1.0
+        for key, value in extract_profile_updates(sentence).items():
+            scored[key] = (value, confidence)
+    return scored
 
 
 def extract_profile_updates(message: str) -> dict[str, str]:

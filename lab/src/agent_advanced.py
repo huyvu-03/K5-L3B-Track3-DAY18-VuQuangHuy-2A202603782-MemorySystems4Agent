@@ -12,6 +12,7 @@ from memory_store import (
     UserProfileStore,
     estimate_tokens,
     extract_profile_updates,
+    score_profile_updates,
 )
 
 
@@ -79,7 +80,11 @@ class AdvancedAgent:
     def _reply_offline(self, user_id: str, thread_id: str, message: str) -> dict[str, Any]:
         """Persist profile updates and reply using the compacted thread context."""
 
-        updates = extract_profile_updates(message)
+        updates = {
+            key: value
+            for key, (value, confidence) in score_profile_updates(message).items()
+            if confidence >= self.config.confidence_threshold
+        }
         if updates:
             profile = self.profile_store.read_text(user_id)
             existing = _read_facts(profile)

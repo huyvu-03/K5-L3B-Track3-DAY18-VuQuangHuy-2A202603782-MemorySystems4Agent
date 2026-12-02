@@ -89,3 +89,25 @@ def test_compact_reduces_prompt_load_on_long_thread(tmp_path: Path) -> None:
     assert advanced.compaction_count("long") > 0
     assert 0 < advanced.prompt_token_usage("long") < baseline.prompt_token_usage("long")
     assert advanced.token_usage("long") == baseline.token_usage("long") > 0
+
+
+def test_confidence_threshold_controls_persistent_recall(tmp_path: Path) -> None:
+    config = make_config(tmp_path)
+    outcomes = {}
+    for threshold in (0.3, 0.7):
+        scenario = replace(config, state_dir=tmp_path / str(threshold), confidence_threshold=threshold)
+        writer = AdvancedAgent(scenario, force_offline=True)
+        writer.reply("yen", "training", "Có lẽ tôi đang sống ở Vinh.")
+        tentative_profile = writer.profile_store.read_text("yen")
+        restarted = AdvancedAgent(scenario, force_offline=True)
+        tentative_recall = restarted.reply("yen", "fresh", "Tôi đang sống ở đâu?")["response"]
+        assert ("Vinh" in tentative_profile) == ("Vinh" in tentative_recall) == (threshold == 0.3)
+
+        writer.reply("yen", "training", "Tôi không còn ở Vinh, giờ tôi chuyển sang sống ở Hải Phòng.")
+        corrected = AdvancedAgent(scenario, force_offline=True)
+        answer = corrected.reply("yen", "corrected", "Tôi đang sống ở đâu?")["response"]
+        assert "Hải Phòng" in answer and "Vinh" not in answer
+        outcomes[threshold] = (bool(tentative_profile), "Hải Phòng" in answer)
+
+    assert outcomes == {0.3: (True, True), 0.7: (False, True)}
+    print(f"B1 outcomes (tentative profile saved, correction recalled): {outcomes}")
