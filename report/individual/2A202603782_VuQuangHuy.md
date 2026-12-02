@@ -28,7 +28,15 @@ python lab/src/benchmark.py
 
 Kiểm tra CP1 có **11 test đạt** và `check_frozen.py` xác nhận **39/39** tệp được bảo vệ khớp checksum. Khi đưa trực tiếp 16 lượt người dùng của bộ Long-Context vào trình quản lý bộ nhớ với ngưỡng 600 token và giữ 4 tin nhắn gần nhất, hệ thống nén 12 lần. Bản tóm tắt còn **58 token ước lượng** so với **1.778 token ước lượng** của phần lịch sử được thay thế. Bốn tin nhắn cuối được giữ nguyên. Phép đo này kiểm tra riêng lớp nén lịch sử. Benchmark hai agent sẽ được ghi ở CP4.
 
-[Bổ sung thiết kế Baseline và Advanced sau khi hoàn thành CP2–CP3.]
+### CP2 — Baseline nhớ trong một thread
+
+[`BaselineAgent`](../../lab/src/agent_baseline.py) giữ toàn bộ lượt người dùng và trợ lý trong `SessionState` trên RAM, theo `thread_id`. Khi nhận câu hỏi truy hồi, agent nhận diện trường thông tin theo từ khóa rồi dùng `extract_profile_updates` trên các lượt người dùng trước đó trong cùng thread. Giá trị mới nhất của mỗi trường được ưu tiên. Thread mới bắt đầu với lịch sử rỗng, kể cả khi cùng người dùng mở thread. Baseline không tạo `User.md` và số lần nén bằng 0.
+
+Mỗi lượt, `token_usage` cộng token ước lượng của tin nhắn người dùng và câu trả lời mới. `prompt_token_usage` cộng token ước lượng của toàn bộ lịch sử đã có và tin nhắn người dùng hiện tại đúng một lần, trước khi thêm câu trả lời. Cả hai bộ đếm trả 0 cho thread chưa có lượt. Chế độ offline chạy theo quy tắc cố định, nên kết quả truy hồi phụ thuộc vào từ khóa và mẫu trích xuất dữ kiện.
+
+Chạy autograder với bộ lọc `cp1 or cp2` cho kết quả **13 test đạt**, gồm 2 test CP2 về truy hồi trong cùng thread, thread mới và cách đếm token. `check_frozen.py` xác nhận **39/39** tệp khớp checksum.
+
+[Bổ sung thiết kế Advanced sau khi hoàn thành CP3.]
 
 ## Hai bảng benchmark CP4
 
@@ -48,4 +56,6 @@ Kiểm tra CP1 có **11 test đạt** và `check_frozen.py` xác nhận **39/39*
 
 ## AI, tài liệu tham khảo và khó khăn
 
-[Khai công cụ AI và phần hỗ trợ, nguồn tham khảo, cách tự kiểm chứng; nêu khó khăn và quyết định bạn tự giải thích được.]
+Codex hỗ trợ triển khai CP1–CP2, chạy autograder và ghi kết quả kiểm tra vào báo cáo. Các yêu cầu kỹ thuật được đối chiếu với [checkpoint](../../docs/CHECKPOINTS.md) và [hợp đồng](../../docs/contracts.md) của lab.
+
+[Bổ sung phần tự kiểm chứng, khó khăn và quyết định thiết kế của cá nhân.]
